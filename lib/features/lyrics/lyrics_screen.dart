@@ -14,6 +14,7 @@ import '../../app/translation_provider.dart';
 import '../../core/utils/lyric_practice.dart';
 import '../../shared/widgets/entrance.dart';
 import '../../core/utils/translation.dart';
+import '../../shared/widgets/reveal.dart';
 import '../../app/providers.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
@@ -243,28 +244,48 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
         ),
         actions: [
           if (!lyrics.isEmpty)
-            translating
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14),
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+            // Кнопка перевода: загрузка и значок плавно подменяют друг друга,
+            // значок «подпрыгивает» и меняет цвет при включении.
+            AnimatedSwitcher(
+              duration: AppMotion.base,
+              switchInCurve: Curves.easeOutBack,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: translating
+                  ? const SizedBox(
+                      key: ValueKey('translating'),
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       ),
+                    )
+                  : IconButton(
+                      key: ValueKey('translate-${prefs.enabled}'),
+                      tooltip: prefs.enabled ? 'Скрыть перевод' : 'Показать перевод',
+                      icon: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(
+                          end: prefs.enabled ? AppColors.accent : Colors.white,
+                        ),
+                        duration: AppMotion.slow,
+                        builder: (context, color, _) => Icon(
+                          Icons.translate_rounded,
+                          size: 22,
+                          color: color,
+                        ),
+                      ),
+                      onPressed: () => ref
+                          .read(translationPrefsProvider.notifier)
+                          .setEnabled(!prefs.enabled),
                     ),
-                  )
-                : IconButton(
-                    tooltip: prefs.enabled ? 'Скрыть перевод' : 'Показать перевод',
-                    icon: Icon(
-                      Icons.translate_rounded,
-                      size: 22,
-                      color: prefs.enabled ? AppColors.accent : Colors.white,
-                    ),
-                    onPressed: () => ref
-                        .read(translationPrefsProvider.notifier)
-                        .setEnabled(!prefs.enabled),
-                  ),
+            ),
           if (lyrics.synced) _offsetMenu(),
           IconButton(
             tooltip: 'Настройки текста',
@@ -881,18 +902,22 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(row, style: rowStyle),
-              if (translated.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  translated,
-                  style: TextStyle(
-                    fontSize: 15 * plainScale,
-                    height: 1.3,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.6),
+              if (translated.isNotEmpty)
+                Reveal(
+                  delay: Duration(milliseconds: 40 * (i > 10 ? 10 : i)),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      translated,
+                      style: TextStyle(
+                        fontSize: 15 * plainScale,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.6),
+                      ),
+                    ),
                   ),
                 ),
-              ],
             ],
           ),
         );
@@ -1040,15 +1065,19 @@ class _LyricLine extends StatelessWidget {
                               ),
                       ),
                 if (translation != null && translation!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      translation!,
-                      style: TextStyle(
-                        fontSize: 15 * fontScale,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.62),
+                  // Перевод раскрывается волной от текущей строки.
+                  Reveal(
+                    delay: Duration(milliseconds: 45 * distance.abs().clamp(0, 8).toInt()),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        translation!,
+                        style: TextStyle(
+                          fontSize: 15 * fontScale,
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.62),
+                        ),
                       ),
                     ),
                   ),

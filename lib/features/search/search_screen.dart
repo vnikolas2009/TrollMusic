@@ -109,8 +109,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           ],
                           if (result.tracks.isNotEmpty) ...[
                             const _Header('Треки'),
-                            for (final track in result.tracks.take(50))
+                            for (final (i, track) in result.tracks.take(50).indexed)
                               TrackTile(
+                                index: i,
                                 title: track.title,
                                 artist: track.artist,
                                 coverPath: track.artworkPath,

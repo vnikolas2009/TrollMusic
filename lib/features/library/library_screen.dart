@@ -12,7 +12,10 @@ import '../../core/utils/track_sort.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
 import '../../shared/widgets/cover_art.dart';
+import '../../core/theme/app_motion.dart';
+import '../../shared/widgets/entrance.dart';
 import '../../shared/widgets/image_source_picker.dart';
+import '../../shared/widgets/playlist_cover.dart';
 import '../../shared/widgets/press_scale.dart';
 import '../../shared/widgets/tab_header.dart';
 import '../../shared/widgets/track_actions.dart';
@@ -156,6 +159,7 @@ class _TracksList extends ConsumerWidget {
         if (i == tracks.length) return const SizedBox(height: 96);
         final track = tracks[i];
         return TrackTile(
+          index: i,
           title: track.title,
           artist: track.artist,
           coverPath: track.artworkPath,
@@ -406,14 +410,19 @@ class _PlaylistsTab extends StatelessWidget {
       itemBuilder: (context, i) {
         if (i == playlists.length) return const SizedBox(height: 96);
         final playlist = playlists[i];
-        return _GroupRow(
-          title: playlist.title,
-          subtitle:
-              '${playlist.tracks.length} треков · ${formatLongDuration(playlist.totalDuration)}',
-          paths: playlist.tracks.map((t) => t.artworkPath).toList(),
-          icon: Icons.queue_music_rounded,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => PlaylistScreen(id: playlist.id)),
+        return Entrance(
+          key: ValueKey(playlist.id),
+          index: i > AppMotion.staggerMaxIndex ? 0 : i,
+          child: _GroupRow(
+            title: playlist.title,
+            subtitle:
+                '${playlist.tracks.length} треков · ${formatLongDuration(playlist.totalDuration)}',
+            paths: playlist.tracks.map((t) => t.artworkPath).toList(),
+            leading: PlaylistCover(playlist: playlist, size: 56, radius: 12),
+            icon: Icons.queue_music_rounded,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => PlaylistScreen(id: playlist.id)),
+            ),
           ),
         );
       },
@@ -447,14 +456,18 @@ class _GroupsTab extends StatelessWidget {
         if (i == names.length) return const SizedBox(height: 96);
         final name = names[i];
         final tracks = groups[name]!;
-        return _GroupRow(
-          title: name,
-          subtitle: '${tracks.length} треков',
-          paths: tracks.map((t) => t.artworkPath).toList(),
-          icon: icon,
-          circle: circle,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => open(name)),
+        return Entrance(
+          key: ValueKey(name),
+          index: i > AppMotion.staggerMaxIndex ? 0 : i,
+          child: _GroupRow(
+            title: name,
+            subtitle: '${tracks.length} треков',
+            paths: tracks.map((t) => t.artworkPath).toList(),
+            icon: icon,
+            circle: circle,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => open(name)),
+            ),
           ),
         );
       },
@@ -467,6 +480,7 @@ class _GroupRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.paths,
+    this.leading,
     required this.icon,
     required this.onTap,
     this.circle = false,
@@ -478,6 +492,9 @@ class _GroupRow extends StatelessWidget {
   final IconData icon;
   final bool circle;
   final VoidCallback onTap;
+
+  /// Готовая обложка вместо мозаики (например, своя у плейлиста).
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -492,7 +509,9 @@ class _GroupRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            circle
+            leading != null
+                ? leading!
+                : circle
                 ? CoverArt(
                     path: firstCover.isEmpty ? null : firstCover,
                     size: 56,

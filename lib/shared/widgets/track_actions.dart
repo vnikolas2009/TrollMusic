@@ -7,6 +7,8 @@ import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
 import '../../features/create/track_edit_sheet.dart';
 import 'cover_art.dart';
+import 'entrance.dart';
+import 'playlist_cover.dart';
 
 void _say(BuildContext context, String text) {
   if (!context.mounted) return;
@@ -160,12 +162,20 @@ Future<void> addTrackToPlaylist(
               title: const Text('Новый плейлист'),
               onTap: () => Navigator.pop(sheet, 'new'),
             ),
-            for (final playlist in playlists)
-              ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
-                title: Text(playlist.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${playlist.tracks.length} треков'),
-                onTap: () => Navigator.pop(sheet, playlist),
+            for (final (i, playlist) in playlists.indexed)
+              Entrance(
+                index: i,
+                offsetY: 0.2,
+                child: ListTile(
+                  leading: PlaylistCover(playlist: playlist, size: 44, radius: 8),
+                  title: Text(playlist.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    playlist.tracks.any((t) => t.id == track.id)
+                        ? '${playlist.tracks.length} треков · уже добавлен'
+                        : '${playlist.tracks.length} треков',
+                  ),
+                  onTap: () => Navigator.pop(sheet, playlist),
+                ),
               ),
           ],
         ),

@@ -112,6 +112,7 @@ class TrackListScreen extends ConsumerWidget {
                   itemBuilder: (context, i) {
                     final track = tracks[i];
                     return TrackTile(
+                      index: i,
                       title: track.title,
                       artist: track.artist,
                       coverPath: track.artworkPath,

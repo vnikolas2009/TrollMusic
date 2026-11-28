@@ -29,7 +29,7 @@ class StorageService {
     final base = await getApplicationSupportDirectory();
     final root = Directory(p.join(base.path, 'trollmusic'));
 
-    for (final sub in ['audio', 'artwork', 'lyrics']) {
+    for (final sub in ['audio', 'artwork', 'lyrics', 'playlist_covers']) {
       await Directory(p.join(root.path, sub)).create(recursive: true);
     }
 
@@ -39,6 +39,7 @@ class StorageService {
   Directory get root => _root;
   Directory get audioDir => Directory(p.join(_root.path, 'audio'));
   Directory get artworkDir => Directory(p.join(_root.path, 'artwork'));
+  Directory get playlistCoversDir => Directory(p.join(_root.path, 'playlist_covers'));
   Directory get lyricsDir => Directory(p.join(_root.path, 'lyrics'));
 
   /// Чинит пути файлов после смены папки приложения (iOS).
@@ -227,6 +228,28 @@ class StorageService {
   }
 
   /// Идентификатор содержит `:`, а в имени файла он нежелателен.
+  /// Копирует выбранную картинку как обложку плейлиста и возвращает путь.
+  /// Имя содержит время, чтобы кэш изображений не показывал старую обложку.
+  Future<String> savePlaylistCover(String playlistId, File image) async {
+    await playlistCoversDir.create(recursive: true);
+    final target = p.join(
+      playlistCoversDir.path,
+      '${_safe(playlistId)}_${DateTime.now().millisecondsSinceEpoch}${p.extension(image.path)}',
+    );
+    await image.copy(target);
+    return target;
+  }
+
+  /// Удаляет файл обложки плейлиста (если он лежит в хранилище приложения).
+  Future<void> deletePlaylistCover(String? path) async {
+    if (path == null || path.isEmpty) return;
+    if (!p.isWithin(playlistCoversDir.path, path)) return;
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
+  }
+
   String _safe(String id) => safeFileName(id);
 
   String _imageExtension(String mime) => switch (mime.toLowerCase()) {

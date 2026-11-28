@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/widgets/count_up.dart';
+import '../../shared/widgets/entrance.dart';
 import '../../app/providers.dart';
 import '../../app/settings_provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -67,7 +69,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: _Figure(value: '${stats.plays}', label: 'прослушиваний')),
+              Expanded(child: _Figure(number: stats.plays, label: 'прослушиваний')),
               const SizedBox(width: 12),
               Expanded(child: _Figure(value: _duration(stats.listened), label: 'примерно в эфире')),
             ],
@@ -86,19 +88,25 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           else ...[
             const _Heading('Топ треков'),
             for (final (index, item) in stats.topTracks.indexed)
-              ListTile(
+              Entrance(
+                index: index,
+                child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CoverArt(path: item.track.artworkPath, size: 44, radius: 10),
                 title: Text('${index + 1}. ${item.track.title}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(item.track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Text('${item.plays}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
               ),
             const _Heading('Топ исполнителей'),
             for (final (index, item) in stats.topArtists.indexed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('${index + 1}. ${item.artist}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Text('${item.plays}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Entrance(
+                index: index,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${index + 1}. ${item.artist}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: Text('${item.plays}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
               ),
           ],
         ],
@@ -108,9 +116,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 }
 
 class _Figure extends StatelessWidget {
-  const _Figure({required this.value, required this.label});
+  const _Figure({this.value, this.number, required this.label});
 
-  final String value;
+  /// Готовая строка или [number], который «набегает» анимацией.
+  final String? value;
+  final int? number;
   final String label;
 
   @override
@@ -124,7 +134,13 @@ class _Figure extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          if (number != null)
+            CountUp(
+              value: number!,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            )
+          else
+            Text(value ?? '', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
         ],

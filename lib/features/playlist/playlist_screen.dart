@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,8 +8,14 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/playlist.dart';
 import '../../data/models/track.dart';
+import '../../core/theme/app_motion.dart';
 import '../../shared/widgets/cover_art.dart';
+import '../../shared/widgets/entrance.dart';
+import '../../shared/widgets/image_source_picker.dart';
 import '../../shared/widgets/mini_player_bar.dart';
+import '../../shared/widgets/pick_tracks_sheet.dart';
+import '../../shared/widgets/playlist_cover.dart';
+import '../../shared/widgets/press_scale.dart';
 import '../../shared/widgets/track_actions.dart';
 import '../../shared/widgets/track_tile.dart';
 
@@ -81,62 +89,39 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       return;
     }
 
-    final selected = <String>{};
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surfaceAlt,
-      builder: (sheet) => StatefulBuilder(
-        builder: (sheet, setSheet) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(sheet).size.height * 0.75,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Text('Добавить треки',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(sheet, selected.isNotEmpty),
-                        child: Text('Готово (${selected.length})'),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: candidates.length,
-                    itemBuilder: (context, i) {
-                      final track = candidates[i];
-                      return CheckboxListTile(
-                        value: selected.contains(track.id),
-                        activeColor: AppColors.accent,
-                        checkColor: Colors.black,
-                        title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(track.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11)),
-                        onChanged: (v) => setSheet(() {
-                          v == true ? selected.add(track.id) : selected.remove(track.id);
-                        }),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final picked = await pickTracks(
+      context,
+      candidates: candidates,
+      title: 'Добавить в «${playlist.title}»',
     );
-    if (confirmed != true || selected.isEmpty) return;
-    final added = candidates.where((t) => selected.contains(t.id));
-    await _save(playlist.copyWith(tracks: [...playlist.tracks, ...added]));
+    if (picked == null || picked.isEmpty) return;
+    await _save(playlist.copyWith(tracks: [...playlist.tracks, ...picked]));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Добавлено треков: ${picked.length}')),
+    );
+  }
+
+  /// Выбор своей обложки плейлиста: из медиатеки или из файлов.
+  Future<void> _changeCover(Playlist playlist) async {
+    final path = await pickImagePath(context, title: 'Обложка плейлиста');
+    if (path == null || !mounted) return;
+    final storage = ref.read(storageProvider);
+    try {
+      final saved = await storage.savePlaylistCover(playlist.id, File(path));
+      await storage.deletePlaylistCover(playlist.coverPath);
+      await _save(playlist.copyWith(coverPath: saved));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось сменить обложку: $e')),
+      );
+    }
+  }
+
+  Future<void> _clearCover(Playlist playlist) async {
+    await ref.read(storageProvider).deletePlaylistCover(playlist.coverPath);
+    await _save(playlist.copyWith(clearCover: true));
   }
 
   Future<void> _removeAt(Playlist playlist, int index) async {
@@ -186,6 +171,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             color: AppColors.surfaceAlt,
             onSelected: (v) {
               switch (v) {
+                case 'cover':
+                  _changeCover(playlist);
+                case 'cover_clear':
+                  _clearCover(playlist);
                 case 'rename':
                   _rename(playlist);
                 case 'order':
@@ -195,6 +184,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               }
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'cover', child: Text('Изменить обложку')),
+              if (PlaylistCover.hasCustom(playlist))
+                const PopupMenuItem(value: 'cover_clear', child: Text('Убрать обложку')),
               const PopupMenuItem(value: 'rename', child: Text('Переименовать')),
               PopupMenuItem(
                 value: 'order',
@@ -207,7 +199,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
       ),
       body: tracks.isEmpty
           ? Center(
-              child: Column(
+              child: Entrance(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('В плейлисте пока нет треков'),
@@ -219,18 +212,38 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   ),
                 ],
               ),
+              ),
             )
           : Column(
               children: [
-                Padding(
+                Entrance(
+                  offsetY: 0.12,
+                  child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                   child: Row(
                     children: [
-                      CoverMosaic(
-                        paths: tracks.map((t) => t.artworkPath).toList(),
-                        size: 96,
-                        radius: 16,
-                        icon: Icons.queue_music_rounded,
+                      PressScale(
+                        scale: 0.95,
+                        onTap: () => _changeCover(playlist),
+                        child: Stack(
+                          children: [
+                            PlaylistCover(playlist: playlist, size: 96, radius: 16),
+                            Positioned(
+                              right: 4,
+                              bottom: 4,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: Icon(Icons.edit_rounded, size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -262,10 +275,15 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       ),
                     ],
                   ),
+                  ),
                 ),
                 Expanded(
+                  child: AnimatedSwitcher(
+                  duration: AppMotion.base,
+                  switchInCurve: AppMotion.enter,
                   child: _reordering
                       ? ReorderableListView.builder(
+                          key: const ValueKey('reorder'),
                           itemCount: playlist.tracks.length,
                           onReorder: (a, b) => _move(playlist, a, b),
                           itemBuilder: (context, i) {
@@ -280,11 +298,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           },
                         )
                       : ListView.builder(
+                          key: const ValueKey('list'),
                           itemCount: tracks.length + 1,
                           itemBuilder: (context, i) {
                             if (i == tracks.length) return const SizedBox(height: 96);
                             final track = tracks[i];
                             return TrackTile(
+                              index: i,
                               title: track.title,
                               artist: track.artist,
                               coverPath: track.artworkPath,
@@ -301,6 +321,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                             );
                           },
                         ),
+                  ),
                 ),
               ],
             ),

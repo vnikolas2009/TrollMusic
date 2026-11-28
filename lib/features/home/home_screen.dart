@@ -18,6 +18,7 @@ import '../../shared/widgets/entrance.dart';
 import '../../shared/widgets/press_scale.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/track_actions.dart';
+import '../../shared/widgets/playlist_cover.dart';
 import '../../shared/widgets/tab_header.dart';
 import '../../data/models/playlist.dart';
 import '../../core/utils/formatters.dart';
@@ -146,10 +147,9 @@ class _PlaylistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cover = playlist.tracks.isEmpty ? null : playlist.tracks.first.artworkPath;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: CoverArt(path: cover, size: 48, radius: 10),
+      leading: PlaylistCover(playlist: playlist, size: 48, radius: 10),
       title: Text(playlist.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${playlist.tracks.length} треков · ${formatLongDuration(playlist.totalDuration)}',

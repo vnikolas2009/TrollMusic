@@ -63,6 +63,9 @@ lib/
   shared/widgets/confirm_dialog.dart   confirmAction: общий диалог подтверждения необратимых действий
   core/utils/sleep_fade.dart           громкость затухания таймера сна (последние 45 с; «до конца трека» — 20 с)
   core/utils/lyric_practice.dart       режим тренировки: слова для скрытия и фрагменты строки (скрытое слово — плашка по ширине слова, app/lyrics_practice_provider)
+  shared/widgets/playlist_cover        обложка плейлиста: своя (Playlist.coverPath, файл в <root>/playlist_covers) или мозаика треков
+  shared/widgets/pick_tracks_sheet     выбор нескольких треков: поиск, «Выбрать все» (core/utils/selection), счётчик
+  shared/widgets/reveal, count_up      плавное раскрытие (перевод строк) и «набегающее» число (статистика)
   shared/widgets/image_source_picker   выбор картинки/GIF: «Из медиатеки» или «Из файлов» (обложка трека, фон экрана текста)
   core/utils/play_counter.dart         когда засчитывать прослушивание (30 с или половина трека; дубли, перемотка, быстрые пропуски не считаются)
   core/utils/play_stats.dart           журнал прослушиваний (Settings.playLog, пишет PlayCounter через TrollAudioHandler) → cleanPlayLog (чистит дубли старой версии) → статистика за период (features/settings/stats_screen)

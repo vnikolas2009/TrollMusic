@@ -162,7 +162,9 @@ class _TrackTileState extends State<TrackTile> {
       child: row,
     );
 
-    if (index == null) return interactive;
+    // Каскад только для первых строк: при прокрутке длинного списка новые
+    // строки не должны появляться с задержкой.
+    if (index == null || index > AppMotion.staggerMaxIndex) return interactive;
     return _TileEntrance(index: index, child: interactive);
   }
 }
