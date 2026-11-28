@@ -13,6 +13,7 @@ import 'app/settings_provider.dart';
 import 'core/storage/settings.dart';
 import 'data/repositories/library_repository.dart';
 import 'services/audio/audio_handler.dart';
+import 'services/widget/now_playing_widget.dart';
 import 'services/fonts/font_service.dart';
 import 'services/storage/storage_service.dart';
 
@@ -61,6 +62,7 @@ Future<void> main() async {
   );
 
   await audio.init();
+  NowPlayingWidgetSync(audio).start();
 
   // 3. Зависимости приложения.
   final container = ProviderContainer(

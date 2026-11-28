@@ -13,6 +13,7 @@ import '../../app/settings_provider.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/appearance.dart';
+import '../../core/utils/backdrop_colors.dart';
 import '../../core/utils/track_swipe.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/utils/formatters.dart';
@@ -20,6 +21,7 @@ import '../../data/models/track.dart';
 import '../../services/audio/audio_handler.dart';
 import '../../shared/widgets/heart_button.dart';
 import '../../shared/widgets/jelly_slider.dart';
+import '../../shared/widgets/living_backdrop.dart';
 import '../library/track_list_screen.dart';
 import '../lyrics/lyrics_screen.dart';
 import 'lyric_preview.dart';
@@ -42,6 +44,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   bool _showQueue = false;
   Color _dominant = const Color(0xFF282828);
+  List<Color> _palette = const [];
   String? _colorSourceId;
 
   Future<void> _resolveDominant(Track track) async {
@@ -65,7 +68,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final color = palette.darkMutedColor?.color ??
         palette.dominantColor?.color ??
         palette.darkVibrantColor?.color;
-    if (color != null && mounted) setState(() => _dominant = color);
+    final colors = pickBackdropColors([
+      palette.darkMutedColor?.color,
+      palette.vibrantColor?.color,
+      palette.dominantColor?.color,
+      palette.darkVibrantColor?.color,
+      palette.mutedColor?.color,
+    ]);
+    if (color != null && mounted) {
+      setState(() {
+        _dominant = color;
+        _palette = colors;
+      });
+    }
+  }
+
+  /// Живой фон из цветов обложки, если он включён и эффекты не отключены.
+  Widget _wrapBackdrop({required bool playing, required Widget child}) {
+    final enabled =
+        ref.watch(settingsProvider).livingBackground && AppAppearance.fx > 0;
+    if (!enabled) return child;
+    return LivingBackdrop(
+      colors: _palette.isEmpty ? [_dominant] : _palette,
+      animate: playing,
+      child: child,
+    );
   }
 
   @override
@@ -104,7 +131,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               AppColors.background,
             ),
           ),
-          child: SafeArea(
+          child: _wrapBackdrop(
+            playing: playing,
+            child: SafeArea(
             child: Column(
               children: [
                 // Заголовок центрируется по экрану независимо от числа кнопок
@@ -351,6 +380,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),
@@ -684,7 +714,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-            for (final seconds in <int>[0, 3, 6, 10, 12])
+            for (final seconds in <int>[0, 2, 4, 6, 8, 10, 12])
               ListTile(
                 title: Text(seconds == 0 ? 'Выключен' : '$seconds с'),
                 onTap: () {

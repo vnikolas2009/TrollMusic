@@ -14,6 +14,7 @@ import '../../core/theme/appearance.dart';
 import '../../core/utils/formatters.dart';
 import '../../shared/widgets/confirm_dialog.dart';
 import 'dock_settings_screen.dart';
+import 'equalizer_screen.dart';
 import 'stats_screen.dart';
 import '../../shared/widgets/spring_switch.dart';
 import '../../shared/widgets/scale_slider_tile.dart';
@@ -267,31 +268,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             options: [for (final c in CoverShape.values) (c, c.title)],
             onChanged: lookCtl.setCoverShape,
           ),
+          SpringSwitchTile(
+            title: 'Живой фон плеера',
+            subtitle: 'Цвета обложки плавно перетекают за обложкой',
+            value: settings.livingBackground,
+            onChanged: (v) => setState(() => settings.livingBackground = v),
+          ),
 
           const _Section('Воспроизведение'),
 
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Кроссфейд', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final seconds in const [0, 3, 6, 10, 12])
-                      ChoiceChip(
-                        label: Text(seconds == 0 ? 'Выкл' : '$seconds с'),
-                        selected: settings.crossfadeSeconds == seconds,
-                        onSelected: (_) {
-                          audio.setCrossfade(Duration(seconds: seconds));
-                          setState(() {});
-                        },
-                      ),
-                  ],
-                ),
-              ],
+          ScaleSliderTile(
+            title: 'Плавный переход',
+            value: settings.crossfadeSeconds.toDouble(),
+            min: 0,
+            max: 12,
+            step: 1,
+            format: (v) => v.round() == 0 ? 'Выкл' : '${v.round()} с',
+            onChanged: (v) {
+              audio.setCrossfade(Duration(seconds: v.round()));
+              setState(() {});
+            },
+          ),
+          SpringSwitchTile(
+            title: 'Не затемнять внутри альбома',
+            subtitle: 'Треки одного альбома идут встык, без затухания',
+            value: settings.crossfadeSkipAlbum,
+            onChanged: (v) {
+              audio.setCrossfadeSkipAlbum(v);
+              setState(() {});
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.equalizer_rounded),
+            title: const Text('Эквалайзер и бас'),
+            subtitle: Text(
+              audio.equalizerSupported
+                  ? (settings.eqEnabled ? 'Включён' : 'Выключен')
+                  : 'Только на Android',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const EqualizerScreen()),
             ),
           ),
           ListTile(

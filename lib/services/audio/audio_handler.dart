@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/storage/settings.dart';
+import '../../core/utils/crossfade.dart';
+import '../../core/utils/equalizer.dart';
 import '../../core/utils/lrc_parser.dart';
 import '../../core/utils/loop_range.dart';
 import '../../core/utils/play_counter.dart';
@@ -31,7 +33,16 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
   final LibraryRepository _library;
   final Settings? _settings;
 
-  final AudioPlayer _player = AudioPlayer();
+  /// Эквалайзер доступен только на Android: на iOS движок just_audio
+  /// не даёт доступа к полосам.
+  late final AndroidEqualizer? _equalizer =
+      Platform.isAndroid ? AndroidEqualizer() : null;
+
+  late final AudioPlayer _player = AudioPlayer(
+    audioPipeline: _equalizer == null
+        ? null
+        : AudioPipeline(androidAudioEffects: [_equalizer!]),
+  );
 
   late final PlayCounter _playCounter = PlayCounter(
     onPlay: (id) => _settings?.recordPlay(id),
@@ -58,6 +69,9 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
 
   Stream<String> get errors => _errors.stream;
   ValueNotifier<Duration> get crossfade => _crossfade;
+
+  /// Есть ли на этом устройстве эквалайзер.
+  bool get equalizerSupported => _equalizer != null;
   ValueNotifier<bool> get shuffleEnabled => _shuffleEnabled;
   ValueNotifier<TrollRepeat> get repeat => _repeat;
   ValueNotifier<Duration?> get sleepRemaining => _sleepRemaining;
@@ -93,6 +107,7 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
       _persistCurrentTrack();
       _persistQueue();
       if (!_restoring) _fadeIn();
+      unawaited(applyEqualizer());
     });
     _player.positionStream.listen((position) {
       _playCounter.tick(position, playing: _player.playing);
@@ -445,6 +460,35 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     }
   }
 
+  /// Не гасить громкость между треками одного альбома.
+  void setCrossfadeSkipAlbum(bool value) {
+    _settings?.crossfadeSkipAlbum = value;
+  }
+
+  /// Применяет сохранённые настройки эквалайзера к полосам устройства.
+  Future<void> applyEqualizer() async {
+    final eq = _equalizer;
+    final settings = _settings;
+    if (eq == null || settings == null) return;
+    try {
+      await eq.setEnabled(settings.eqEnabled);
+      if (!settings.eqEnabled) return;
+      final params = await eq.parameters.timeout(const Duration(seconds: 4));
+      final gains = eqGains(
+        curve: eqCurveFor(settings.eqPreset, settings.eqCustom),
+        bands: params.bands.length,
+        minDb: params.minDecibels,
+        maxDb: params.maxDecibels,
+        bass: settings.eqBass,
+      );
+      for (var i = 0; i < gains.length; i++) {
+        await params.bands[i].setGain(gains[i]);
+      }
+    } catch (e) {
+      debugPrint('Эквалайзер: $e');
+    }
+  }
+
   void startSleepTimer(Duration duration) {
     cancelSleepTimer();
     _sleepRemaining.value = duration;
@@ -548,6 +592,7 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     if (_repeat.value == TrollRepeat.one) return;
     final remaining = duration - position;
     if (remaining <= fade && remaining > const Duration(milliseconds: 120)) {
+      if (!_fadeAllowedForNext()) return;
       _fadeTo(0, remaining);
     }
   }
@@ -568,12 +613,30 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     _stopFaded();
   }
 
+  /// С включённым «не затемнять альбом» переход внутри альбома остаётся
+  /// без затухания.
+  bool _fadeAllowedForNext() {
+    final settings = _settings;
+    if (settings == null || !settings.crossfadeSkipAlbum) return true;
+    final items = queue.value;
+    final index = _player.currentIndex;
+    final next = _player.nextIndex;
+    if (index == null || next == null || index >= items.length || next >= items.length) {
+      return true;
+    }
+    return shouldCrossfade(
+      album: items[index].album ?? '',
+      nextAlbum: items[next].album,
+      skipSameAlbum: true,
+    );
+  }
+
   void _fadeIn() {
     if (_crossfade.value == Duration.zero) {
       unawaited(_player.setVolume(1));
       return;
     }
-    _fadeTo(1, const Duration(milliseconds: 700));
+    _fadeTo(1, fadeInDuration(_crossfade.value));
   }
 
   void _fadeTo(double target, Duration over) {

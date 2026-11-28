@@ -14,6 +14,7 @@ class ScaleSliderTile extends StatelessWidget {
     required this.max,
     required this.step,
     required this.onChanged,
+    this.format,
   });
 
   final String title;
@@ -22,6 +23,9 @@ class ScaleSliderTile extends StatelessWidget {
   final double max;
   final double step;
   final ValueChanged<double> onChanged;
+
+  /// Подпись значения; по умолчанию проценты.
+  final String Function(double value)? format;
 
   static String percent(double value) => '${(value * 100).round()}%';
 
@@ -44,7 +48,7 @@ class ScaleSliderTile extends StatelessWidget {
                 ),
               ),
               Text(
-                percent(value),
+                (format ?? percent)(value),
                 style: TextStyle(color: AppColors.textSecondary),
               ),
             ],
@@ -55,7 +59,7 @@ class ScaleSliderTile extends StatelessWidget {
             max: max,
             step: step,
             onChanged: onChanged,
-            labelBuilder: percent,
+            labelBuilder: format ?? percent,
           ),
         ],
       ),

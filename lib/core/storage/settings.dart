@@ -145,6 +145,37 @@ class Settings {
 
   set crossfadeSeconds(int value) => _box.put('crossfadeSeconds', value);
 
+  /// Не гасить громкость при переходе внутри одного альбома.
+  bool get crossfadeSkipAlbum =>
+      _box.get('crossfadeSkipAlbum', defaultValue: false) as bool;
+
+  set crossfadeSkipAlbum(bool value) => _box.put('crossfadeSkipAlbum', value);
+
+  /// Эквалайзер (Android): включён ли, пресет, своя кривая и подъём баса.
+  bool get eqEnabled => _box.get('eqEnabled', defaultValue: false) as bool;
+
+  set eqEnabled(bool value) => _box.put('eqEnabled', value);
+
+  String get eqPreset => _box.get('eqPreset', defaultValue: 'flat') as String;
+
+  set eqPreset(String value) => _box.put('eqPreset', value);
+
+  List<double> get eqCustom =>
+      (_box.get('eqCustom') as List?)?.map((e) => (e as num).toDouble()).toList() ??
+      const [0, 0, 0, 0, 0];
+
+  set eqCustom(List<double> value) => _box.put('eqCustom', value);
+
+  double get eqBass => (_box.get('eqBass') as num?)?.toDouble() ?? 0;
+
+  set eqBass(double value) => _box.put('eqBass', value);
+
+  /// Живой фон экрана плеера из цветов обложки.
+  bool get livingBackground =>
+      _box.get('livingBackground', defaultValue: true) as bool;
+
+  set livingBackground(bool value) => _box.put('livingBackground', value);
+
   bool get shuffleEnabled =>
       _box.get('shuffleEnabled', defaultValue: false) as bool;
 

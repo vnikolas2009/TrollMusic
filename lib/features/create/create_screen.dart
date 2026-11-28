@@ -13,6 +13,7 @@ import '../../shared/widgets/tab_header.dart';
 import '../../shared/widgets/track_tile.dart';
 import '../browser/web_browser_screen.dart';
 import 'backup_screen.dart';
+import 'duplicates_screen.dart';
 import 'track_edit_sheet.dart';
 
 /// Вкладка импорта: файлы, папки, тексты, резервная копия.
@@ -119,6 +120,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     );
   }
 
+  void _openDuplicates() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DuplicatesScreen()),
+    );
+  }
+
   void _openBackup() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const BackupScreen()),
@@ -207,6 +214,17 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                         ? jobCtl.cancel
                         : (missing == 0 ? null : jobCtl.runMissing),
                     busy: job.running,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Entrance(
+                  index: 5,
+                  child: _ActionCard(
+                    icon: Icons.content_copy_rounded,
+                    title: 'Найти дубли',
+                    subtitle: 'Одинаковые треки: оставить лучший, '
+                        'плейлисты и избранное перенесутся',
+                    onTap: _openDuplicates,
                   ),
                 ),
                 const SizedBox(height: 12),

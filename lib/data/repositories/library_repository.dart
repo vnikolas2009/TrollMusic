@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:hive/hive.dart';
 
+import '../../core/utils/duplicates.dart';
 import '../models/playlist.dart';
 import '../models/track.dart';
 
@@ -105,6 +106,37 @@ class LibraryRepository {
     if (!ids.remove(id)) ids.add(id);
     await _tracks.put('#liked', ids.toList());
     _trackUpdates.add(null);
+  }
+
+  /// Переносит всё, что связано с [removeIds], на трек [keepId]: плейлисты,
+  /// «Нравится» и текст (если у оставляемого его нет). Сами треки здесь не
+  /// удаляются.
+  Future<void> mergeInto(String keepId, List<String> removeIds) async {
+    final keeper = trackById(keepId);
+    if (keeper == null || removeIds.isEmpty) return;
+    final replacements = {for (final id in removeIds) id: keepId};
+
+    for (final playlist in playlists) {
+      if (!playlist.tracks.any((t) => replacements.containsKey(t.id))) continue;
+      final ids = remapIds([for (final t in playlist.tracks) t.id], replacements);
+      final tracks = [
+        for (final id in ids)
+          if (trackById(id) != null) trackById(id)!,
+      ];
+      await savePlaylist(playlist.copyWith(tracks: tracks));
+    }
+
+    if (!isLiked(keepId) && removeIds.any(isLiked)) await toggleLike(keepId);
+
+    if (!hasLyrics(keepId)) {
+      for (final id in removeIds) {
+        final raw = lyricsFor(id);
+        if (raw != null && raw.trim().isNotEmpty) {
+          await saveLyrics(keepId, raw);
+          break;
+        }
+      }
+    }
   }
 
   List<Playlist> get playlists => _playlists.values

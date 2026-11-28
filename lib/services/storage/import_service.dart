@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/config/app_config.dart';
 import '../../core/network/artwork/artwork_search.dart';
+import '../../core/utils/id3_tags.dart';
 import '../../core/utils/lrc_parser.dart';
 import '../../core/utils/lyrics_match.dart';
 import '../../data/models/track.dart';
@@ -269,6 +270,44 @@ class ImportService {
     String? album,
   }) =>
       _library.updateMetadata(trackId, title: title, artist: artist, album: album);
+
+  File? _mp3Of(String trackId) {
+    final path = _library.trackById(trackId)?.localPath;
+    if (path == null || !path.toLowerCase().endsWith('.mp3')) return null;
+    final file = File(path);
+    return file.existsSync() ? file : null;
+  }
+
+  /// Файл трека — MP3, теги которого приложение умеет записывать.
+  bool canWriteFileTags(String trackId) => _mp3Of(trackId) != null;
+
+  /// Теги из самого файла (MP3 с ID3v2); `null` для остальных форматов.
+  Future<Id3Fields?> readFileTags(String trackId) async {
+    final file = _mp3Of(trackId);
+    if (file == null) return null;
+    try {
+      return readId3(await file.readAsBytes());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Записывает теги в MP3-файл. `false`, если формат не поддерживается,
+  /// тег нестандартный или запись не удалась: файл при этом не меняется.
+  Future<bool> writeFileTags(String trackId, Id3Fields fields) async {
+    final file = _mp3Of(trackId);
+    if (file == null) return false;
+    try {
+      final result = rewriteId3(await file.readAsBytes(), fields);
+      if (result == null) return false;
+      final temp = File('${file.path}.tmp');
+      await temp.writeAsBytes(result, flush: true);
+      await temp.rename(file.path);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class ImportResult {

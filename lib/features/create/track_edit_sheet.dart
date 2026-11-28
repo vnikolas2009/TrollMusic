@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/id3_tags.dart';
 import '../../data/models/track.dart';
 import '../../shared/widgets/image_source_picker.dart';
 
@@ -22,6 +23,10 @@ class _TrackEditSheetState extends ConsumerState<TrackEditSheet> {
   late final TextEditingController _title;
   late final TextEditingController _artist;
   late final TextEditingController _album;
+  final _year = TextEditingController();
+  final _genre = TextEditingController();
+  bool _canWriteFile = false;
+  bool _writeToFile = true;
   String _lyricsInput = '';
   int _revision = 0;
   bool _searching = false;
@@ -33,6 +38,47 @@ class _TrackEditSheetState extends ConsumerState<TrackEditSheet> {
     _title = TextEditingController(text: track?.title ?? '');
     _artist = TextEditingController(text: track?.artist ?? '');
     _album = TextEditingController(text: track?.album ?? '');
+    _canWriteFile = ref.read(importProvider).canWriteFileTags(widget.trackId);
+    if (_canWriteFile) _loadFileTags();
+  }
+
+  /// Год и жанр лежат только в самом файле, поэтому читаем их оттуда.
+  Future<void> _loadFileTags() async {
+    final tags = await ref.read(importProvider).readFileTags(widget.trackId);
+    if (tags == null || !mounted) return;
+    setState(() {
+      _year.text = tags.year;
+      _genre.text = tags.genre;
+    });
+  }
+
+  Future<void> _save() async {
+    final importer = ref.read(importProvider);
+    final title = _title.text.trim();
+    final artist = _artist.text.trim();
+    final album = _album.text.trim();
+    await importer.updateTags(widget.trackId, title: title, artist: artist, album: album);
+    String? message;
+    if (_canWriteFile && _writeToFile) {
+      final ok = await importer.writeFileTags(
+        widget.trackId,
+        Id3Fields(
+          title: title,
+          artist: artist == unknownArtist ? '' : artist,
+          album: album,
+          year: _year.text.trim(),
+          genre: _genre.text.trim(),
+        ),
+      );
+      message = ok
+          ? 'Теги записаны в файл'
+          : 'В файл записать не удалось: тег нестандартный. В медиатеке всё сохранено';
+    }
+    if (!mounted) return;
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+    Navigator.pop(context);
   }
 
   @override
@@ -40,6 +86,8 @@ class _TrackEditSheetState extends ConsumerState<TrackEditSheet> {
     _title.dispose();
     _artist.dispose();
     _album.dispose();
+    _year.dispose();
+    _genre.dispose();
     super.dispose();
   }
 
@@ -73,15 +121,7 @@ class _TrackEditSheetState extends ConsumerState<TrackEditSheet> {
         title: const Text('Редактировать трек'),
         actions: [
           TextButton(
-            onPressed: () async {
-              await ref.read(importProvider).updateTags(
-                    widget.trackId,
-                    title: _title.text.trim(),
-                    artist: _artist.text.trim(),
-                    album: _album.text.trim(),
-                  );
-              if (context.mounted) Navigator.pop(context);
-            },
+            onPressed: _save,
             child: const Text('Готово'),
           ),
         ],
@@ -94,6 +134,25 @@ class _TrackEditSheetState extends ConsumerState<TrackEditSheet> {
           _field('Исполнитель', _artist),
           const SizedBox(height: 12),
           _field('Альбом', _album),
+          if (_canWriteFile) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _field('Год', _year)),
+                const SizedBox(width: 12),
+                Expanded(child: _field('Жанр', _genre)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Записать теги в файл'),
+              subtitle: const Text('MP3: название, исполнитель, альбом, год и жанр '
+                  'сохранятся в самом файле'),
+              value: _writeToFile,
+              onChanged: (v) => setState(() => _writeToFile = v),
+            ),
+          ],
           const SizedBox(height: 24),
           const Text('Обложка', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),

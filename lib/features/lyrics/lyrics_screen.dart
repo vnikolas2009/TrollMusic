@@ -28,6 +28,7 @@ import '../../shared/widgets/read_along_text.dart';
 import '../../shared/widgets/confirm_dialog.dart';
 import 'lyrics_backdrop.dart';
 import 'lyrics_settings_sheet.dart';
+import 'quote_card_screen.dart';
 
 const _defaultAurora = Color(0xFF3A4570);
 
@@ -287,6 +288,16 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
                     ),
             ),
           if (lyrics.synced) _offsetMenu(),
+          if (lyrics.lines.isNotEmpty || (raw ?? '').trim().isNotEmpty)
+            IconButton(
+              tooltip: 'Карточка с цитатой',
+              icon: const Icon(Icons.format_quote_rounded, size: 22),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => QuoteCardScreen(trackId: widget.trackId),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Настройки текста',
             icon: const Icon(Icons.text_fields_rounded, size: 22),

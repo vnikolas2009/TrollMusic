@@ -52,6 +52,18 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".NowPlayingWidget"
+            android:exported="false"
+            android:label="TrollMusic: сейчас играет">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_widget_info"/>
+        </receiver>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

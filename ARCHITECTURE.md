@@ -73,6 +73,13 @@ lib/
   features/home/news_banner      синяя плашка с каналом t.me/TrollCerts (url_launcher, открывает внешнее приложение; сеть самим приложением не используется)
   features/player/lyric_preview  текущая строка под обложкой (или кнопка «Текст песни»); нажатие → openLyricsScreen (круговое раскрытие)
   features/lyrics/lyrics_settings_sheet  все настройки текста (стиль, размер, строка под обложкой); кнопка в шапке экрана текста
+  core/utils/equalizer.dart            пресеты и пересчёт кривой (5 точек, -1..1) в усиление полос устройства + бас; применяет TrollAudioHandler.applyEqualizer (AndroidEqualizer через AudioPipeline, только Android), экран features/settings/equalizer_screen
+  core/utils/crossfade.dart            shouldCrossfade (не гасить внутри альбома), fadeInDuration; длина перехода 0–12 с — Settings.crossfadeSeconds
+  core/utils/duplicates.dart           findDuplicateGroups/pickKeeper/remapIds; слияние — LibraryRepository.mergeInto (плейлисты, избранное, текст) + StorageService.deleteTrack, экран features/create/duplicates_screen
+  core/utils/id3_tags.dart             чтение и запись текстовых кадров ID3v2.3/2.4 в MP3 (чужие кадры копируются как есть; нестандартные теги не трогаются); ImportService.readFileTags/writeFileTags, поля в track_edit_sheet
+  core/utils/quote_lines.dart          выбор строк для карточки с цитатой; features/lyrics/quote_card_screen (RepaintBoundary → PNG → share_plus)
+  core/utils/backdrop_colors.dart      pickBackdropColors: различимые цвета палитры обложки; shared/widgets/living_backdrop — живой фон экрана плеера (Settings.livingBackground)
+  services/widget/now_playing_widget   передаёт трек и состояние виджету Android через канал `trollmusic/widget`; нативная часть: android/.../NowPlayingWidget.kt (RemoteViews, кнопки шлют медиакоманды в audio_service), MainActivity.kt (канал), res/layout, res/xml. На iOS виджетов и Live Activity нет
 test/                            чистая логика: LRC, сопоставление, сортировка, поиск, модели
 ```
 
@@ -105,5 +112,6 @@ test/                            чистая логика: LRC, сопоста�
 ## Ограничения
 
 - Онлайн-источники текстов (Kugou, QQ Music) неофициальные и могут измениться или быть недоступны в вашей сети; остальное работает офлайн.
-- Пропуск тишины работает только на Android.
+- Пропуск тишины, эквалайзер и виджет домашнего экрана работают только на Android.
+- Теги в сам файл записываются только для MP3 (ID3v2); у других форматов правка остаётся в медиатеке.
 - Перед коммитом: `flutter pub get`, `flutter analyze`, `flutter test`.
