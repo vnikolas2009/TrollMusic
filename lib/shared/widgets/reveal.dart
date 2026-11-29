@@ -4,15 +4,26 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_motion.dart';
 
-/// Плавное раскрытие: блок сначала не занимает места, затем высота
-/// увеличивается, а содержимое проявляется со сдвигом снизу. Нужен для
-/// перевода строк текста, чтобы они не «выскакивали» при включении.
+/// Плавное появление и исчезновение строки перевода: высота раскрывается
+/// (или сворачивается), а текст проявляется со сдвигом снизу (и уходит
+/// обратно). Пока значение [text] не пусто, строка показана; когда оно
+/// становится пустым, строка сворачивается и только потом убирается из
+/// дерева. Так перевод не «выскакивает» и не «пропадает» рывком.
 class Reveal extends StatefulWidget {
-  const Reveal({super.key, required this.child, this.delay = Duration.zero});
+  const Reveal({
+    super.key,
+    required this.text,
+    required this.style,
+    this.delay = Duration.zero,
+    this.padding = const EdgeInsets.only(top: 3),
+  });
 
-  final Widget child;
+  /// Текст перевода; `null` или пустая строка — строка скрыта.
+  final String? text;
+  final TextStyle style;
+  final EdgeInsets padding;
 
-  /// Задержка перед раскрытием (для каскада по строкам).
+  /// Задержка перед появлением и исчезновением (каскад по строкам).
   final Duration delay;
 
   @override
@@ -20,21 +31,44 @@ class Reveal extends StatefulWidget {
 }
 
 class _RevealState extends State<Reveal> {
+  /// Последний непустой текст: нужен, пока строка сворачивается.
+  String? _last;
   bool _shown = false;
   Timer? _timer;
+
+  bool _has(String? value) => value != null && value.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    if (_has(widget.text)) {
+      _last = widget.text;
+      _schedule(show: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(Reveal old) {
+    super.didUpdateWidget(old);
+    if (_has(widget.text)) {
+      _last = widget.text;
+      if (!_shown) _schedule(show: true);
+    } else if (_shown || _last != null) {
+      _schedule(show: false);
+    }
+  }
+
+  void _schedule({required bool show}) {
+    _timer?.cancel();
+    void apply() {
+      if (mounted) setState(() => _shown = show);
+    }
+
     if (widget.delay == Duration.zero) {
-      // Первый кадр рисуем свёрнутым, чтобы анимация действительно шла.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _shown = true);
-      });
+      // Первый кадр рисуем в прежнем состоянии, чтобы анимация действительно шла.
+      WidgetsBinding.instance.addPostFrameCallback((_) => apply());
     } else {
-      _timer = Timer(widget.delay, () {
-        if (mounted) setState(() => _shown = true);
-      });
+      _timer = Timer(widget.delay, apply);
     }
   }
 
@@ -46,23 +80,36 @@ class _RevealState extends State<Reveal> {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return AnimatedSize(
+    final noAnimation = MediaQuery.disableAnimationsOf(context);
+    if (noAnimation) {
+      return _has(widget.text)
+          ? Padding(padding: widget.padding, child: Text(widget.text!, style: widget.style))
+          : const SizedBox.shrink();
+    }
+    final text = _last;
+    if (text == null) return const SizedBox.shrink();
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: _shown ? 1 : 0),
       duration: AppMotion.slow,
-      curve: AppMotion.emphasized,
-      alignment: Alignment.topLeft,
-      child: _shown
-          ? TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: AppMotion.slow,
-              curve: AppMotion.enter,
-              builder: (context, t, child) => Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
-              ),
-              child: widget.child,
-            )
-          : const SizedBox(width: double.infinity),
+      curve: AppMotion.enter,
+      onEnd: () {
+        if (!_shown && mounted && !_has(widget.text)) setState(() => _last = null);
+      },
+      builder: (context, t, child) => ClipRect(
+        child: Align(
+          alignment: Alignment.topLeft,
+          heightFactor: t,
+          child: Opacity(
+            opacity: t,
+            child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: widget.padding,
+        child: Text(text, style: widget.style),
+      ),
     );
   }
 }

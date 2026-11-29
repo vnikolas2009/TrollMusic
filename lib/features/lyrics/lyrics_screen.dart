@@ -913,22 +913,16 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(row, style: rowStyle),
-              if (translated.isNotEmpty)
-                Reveal(
-                  delay: Duration(milliseconds: 40 * (i > 10 ? 10 : i)),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      translated,
-                      style: TextStyle(
-                        fontSize: 15 * plainScale,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
+              Reveal(
+                text: translated,
+                delay: Duration(milliseconds: 40 * (i > 10 ? 10 : i)),
+                style: TextStyle(
+                  fontSize: 15 * plainScale,
+                  height: 1.3,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.6),
                 ),
+              ),
             ],
           ),
         );
@@ -1075,23 +1069,17 @@ class _LyricLine extends StatelessWidget {
                                 ),
                               ),
                       ),
-                if (translation != null && translation!.isNotEmpty)
-                  // Перевод раскрывается волной от текущей строки.
-                  Reveal(
-                    delay: Duration(milliseconds: 45 * distance.abs().clamp(0, 8).toInt()),
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        translation!,
-                        style: TextStyle(
-                          fontSize: 15 * fontScale,
-                          height: 1.3,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.62),
-                        ),
-                      ),
-                    ),
+                // Перевод раскрывается и сворачивается волной от текущей строки.
+                Reveal(
+                  text: translation,
+                  delay: Duration(milliseconds: 45 * distance.abs().clamp(0, 8).toInt()),
+                  style: TextStyle(
+                    fontSize: 15 * fontScale,
+                    height: 1.3,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white.withValues(alpha: 0.62),
                   ),
+                ),
               ],
             ),
           ),
