@@ -1,7 +1,7 @@
-import '../../data/models/track.dart';
-
 /// Поиск одинаковых треков в медиатеке и выбор того, который оставить.
 library;
+
+import '../../data/models/track.dart';
 
 final _brackets = RegExp(r'[\(\[\{][^\)\]\}]*[\)\]\}]');
 final _noise = RegExp(r'[^\p{L}\p{N}]+', unicode: true);

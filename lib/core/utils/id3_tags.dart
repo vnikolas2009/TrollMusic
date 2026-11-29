@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 /// Чтение и запись текстовых тегов ID3v2 в начале MP3-файла.
 ///
 /// Меняются только название, исполнитель, альбом, год и жанр. Остальные
@@ -8,6 +5,9 @@ import 'dart:typed_data';
 /// «рассинхронизацией», расширенным заголовком или футером не трогаем:
 /// [rewriteId3] вернёт `null`, и файл останется нетронутым.
 library;
+
+import 'dart:convert';
+import 'dart:typed_data';
 
 class Id3Fields {
   const Id3Fields({
