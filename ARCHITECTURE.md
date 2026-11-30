@@ -1,6 +1,6 @@
 # Архитектура TrollMusic
 
-Flutter-приложение: локальные файлы и плейлисты YouTube Music, импортированные по ссылке (играют по сети). Без аккаунтов и входа: приватную библиотеку YouTube Music приложение не читает. Сеть используется для: импорта и воспроизведения YouTube Music (в том числе через обход блокировок), поиска текстов песен (LRCLIB, Kugou, QQ Music, Lyrics.ovh), перевода текстов (бесплатная точка Google Translate без ключа), автопоиска обложек (iTunes Search и Deezer, без ключей) и встроенного браузера, из которого можно скачать аудиофайл в медиатеку. Бэкенда нет.
+Flutter-приложение: локальные файлы и плейлисты YouTube Music, импортированные по ссылке (играют по сети). Аккаунтов приложения нет; единственный вход — необязательный вход в YouTube Music через WebView (личная библиотека), сеанс хранится только в защищённом хранилище устройства. Сеть используется для: импорта и воспроизведения YouTube Music (в том числе через обход блокировок), поиска текстов песен (LRCLIB, Kugou, QQ Music, Lyrics.ovh), перевода текстов (бесплатная точка Google Translate без ключа), автопоиска обложек (iTunes Search и Deezer, без ключей) и встроенного браузера, из которого можно скачать аудиофайл в медиатеку. Бэкенда нет.
 
 ## Карта файлов
 
@@ -43,7 +43,8 @@ lib/
     fonts/font_service.dart      импорт шрифтов: проверка, копия в <root>/fonts, регистрация через FontLoader
     lyrics/lyrics_service.dart   перебор источников, выбор лучшего текста
     ytmusic/yt_services.dart     запуск и связка: прокси обхода, Dio, InnerTube, получение потоков, шлюз; переключатели обхода (Settings.ytBypass, ytBypassSplit)
-    ytmusic/yt_innertube.dart    запросы `browse` (плейлист, страницы продолжения) и `player` без входа; язык и регион из системной локали
+    ytmusic/yt_auth.dart         сеанс YouTube Music: cookie в flutter_secure_storage (SecureYtCookieStore), подпись SAPISIDHASH, заголовки для `browse`; при нечитаемом сеансе сбрасывается (тесты: yt_auth_test)
+    ytmusic/yt_innertube.dart    запросы `browse` (плейлист, библиотека, продолжения; с сеансом — от имени аккаунта) и `player` всегда без входа; язык и регион из системной локали
     ytmusic/yt_clients.dart      профили клиентов InnerTube (WEB_REMIX, ANDROID_VR, VISIONOS) — значения из InnerTubeX (Metrolist), могут устареть
     ytmusic/yt_parser.dart       разбор ответов: ссылка → id плейлиста, треки, токен продолжения, название (тесты: yt_parser_test)
     ytmusic/yt_stream.dart       выбор аудиоформата (AAC в MP4 в приоритете, без шифра подписи), срок жизни ссылки, YtStreamResolver (кэш, перебор клиентов) (тесты: yt_stream_test)
@@ -51,7 +52,8 @@ lib/
     ytmusic/yt_import.dart       импорт плейлиста по ссылке: треки `yt:<videoId>`, обложки в artwork, плейлист `ytpl:<id>` (повторный импорт обновляет его)
     core/network/bypass/         обход без VPN: bypass_proxy (локальный CONNECT-прокси), doh_resolver (DNS поверх HTTPS по IP серверов), tls_split (разбиение ClientHello посреди SNI) (тесты: tls_split_test, doh_resolver_test)
     core/network/yt_http.dart    Dio для YouTube: HTTPS идёт через BypassProxy.proxyFor
-    features/create/yt_import_screen  экран «Импорт из YouTube Music»: ссылка, прогресс, переключатели обхода
+    features/create/yt_import_screen  экран «Импорт из YouTube Music»: вход/выход, плейлисты библиотеки и «Понравившиеся» с выбором, ссылка, прогресс, переключатели обхода
+    features/create/yt_login_screen   вход: страница Google в WebView, после music.youtube.com cookie берутся через webview_cookie_manager_plus и сохраняются в YtAuth
   features/                      home, library (+track_list_screen), playlist, search, player,
                                  lyrics, create (импорт, теги, резервная копия), settings
   shared/widgets/                track_tile, track_actions (общее меню трека), cover_art, mini_player,
@@ -122,7 +124,7 @@ test/                            чистая логика: LRC, сопоста�
 ## Ограничения
 
 - Обход без VPN (DNS поверх HTTPS и разбиение TLS) работает не у всех провайдеров: при блокировке по IP или при DPI, который собирает TLS-записи, поможет только VPN. Он действует на запросы YouTube, но не на поиск текстов и встроенный браузер.
-- YouTube Music: только публичные плейлисты и «по ссылке». Вход в аккаунт, личная библиотека и понравившиеся не поддерживаются. Ответы `player` и профили клиентов YouTube меняет без предупреждения: если треки перестали играть, сначала обновите `yt_clients.dart`. Локальные файлы от этого не зависят.
+- YouTube Music: плейлисты по ссылке работают без входа; после входа доступны личные плейлисты и «Понравившиеся» (`FEmusic_liked_playlists`, `VLLM`). Вход не проверен на реальных устройствах: Google может отказать WebView, на iOS задан Safari-подобный user-agent, а Keychain при установке не через App Store может не работать (тогда сеанс не сохраняется и вход не засчитывается). Выход стирает все cookie WebView, в том числе встроенного браузера. Использование неофициального клиента с аккаунтом может привести к ограничениям со стороны Google. Ответы `player` и профили клиентов YouTube меняет без предупреждения: если треки перестали играть, сначала обновите `yt_clients.dart`. Локальные файлы от этого не зависят.
 - Онлайн-источники текстов (Kugou, QQ Music) неофициальные и могут измениться или быть недоступны в вашей сети; остальное работает офлайн.
 - Пропуск тишины, эквалайзер и виджет домашнего экрана работают только на Android.
 - Теги в сам файл записываются только для MP3 (ID3v2); у других форматов правка остаётся в медиатеке.

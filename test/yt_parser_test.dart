@@ -194,4 +194,66 @@ void main() {
     expect(parsePlaylistTitle(json), 'Мой плейлист');
     expect(parsePlaylistTitle(<String, dynamic>{}), isNull);
   });
+
+  group('parseLibraryPlaylists', () {
+    Map<String, dynamic> card(String? browseId, String title, {String? thumb}) => {
+          'musicTwoRowItemRenderer': {
+            'title': {
+              'runs': [
+                {'text': title},
+              ],
+            },
+            if (browseId != null)
+              'navigationEndpoint': {
+                'browseEndpoint': {'browseId': browseId},
+              },
+            if (thumb != null)
+              'thumbnailRenderer': {
+                'musicThumbnailRenderer': {
+                  'thumbnail': {
+                    'thumbnails': [
+                      {'url': 'small'},
+                      {'url': thumb},
+                    ],
+                  },
+                },
+              },
+          },
+        };
+
+    test('берёт плейлисты, пропускает служебные карточки и дубликаты', () {
+      final json = {
+        'contents': {
+          'gridRenderer': {
+            'items': [
+              card('FEmusic_playlist_creator', 'Новый плейлист'),
+              card(null, 'Без ссылки'),
+              card('VLLM', 'Понравившиеся'),
+              card('VLSE', 'Загруженное'),
+              card('VLPL111', 'Дорога', thumb: 'big'),
+              card('VLPL111', 'Дорога ещё раз'),
+              card('VLPL222', 'Работа'),
+            ],
+            'continuations': [
+              {
+                'nextContinuationData': {'continuation': 'tok1'},
+              },
+            ],
+          },
+        },
+      };
+      final page = parseLibraryPlaylists(json);
+      expect(page.items.map((p) => p.id), ['PL111', 'PL222']);
+      expect(page.items.first.title, 'Дорога');
+      expect(page.items.first.thumbUrl, 'big');
+      expect(page.items.last.thumbUrl, isNull);
+      expect(page.continuation, 'tok1');
+    });
+
+    test('пустой ответ даёт пустой список без продолжения', () {
+      final page = parseLibraryPlaylists(<String, dynamic>{});
+      expect(page.items, isEmpty);
+      expect(page.continuation, isNull);
+    });
+  });
 }

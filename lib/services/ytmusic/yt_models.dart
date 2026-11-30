@@ -8,6 +8,26 @@ class YtException implements Exception {
   String toString() => message;
 }
 
+/// Сеанс аккаунта недействителен: cookie устарели или выход выполнен
+/// на другом устройстве. Нужно войти заново.
+class YtAuthExpired extends YtException {
+  YtAuthExpired()
+      : super('Сеанс YouTube Music истёк. Выйдите и войдите в аккаунт заново');
+}
+
+/// Плейлист из библиотеки аккаунта.
+class YtPlaylist {
+  const YtPlaylist({required this.id, required this.title, this.thumbUrl});
+
+  /// Идентификатор без префикса `VL`.
+  final String id;
+  final String title;
+  final String? thumbUrl;
+}
+
+/// Идентификатор плейлиста «Понравившиеся» (browseId `VLLM`).
+const ytLikedPlaylistId = 'LM';
+
 /// Трек из YouTube Music.
 class YtTrack {
   const YtTrack({

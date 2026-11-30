@@ -53,6 +53,32 @@ String upscaleThumb(String url, {int size = 600}) {
   return url;
 }
 
+/// Плейлисты библиотеки аккаунта («Библиотека → Плейлисты»). «Понравившиеся»
+/// и «Эпизоды на потом» в список не входят: первые добавляет интерфейс,
+/// вторые не содержат музыки.
+YtPage<YtPlaylist> parseLibraryPlaylists(Object? json) {
+  final scope = _firstScope(json, const [
+    'gridRenderer',
+    'gridContinuation',
+    'appendContinuationItemsAction',
+    'musicShelfContinuation',
+  ]);
+
+  final items = <YtPlaylist>[];
+  final seen = <String>{};
+  for (final renderer in _findAll(scope, 'musicTwoRowItemRenderer')) {
+    final browseId = _dig(renderer, const ['navigationEndpoint', 'browseEndpoint', 'browseId']);
+    // Карточка «Новый плейлист» ведёт не на плейлист и пропускается.
+    if (browseId is! String || !browseId.startsWith('VL')) continue;
+    final id = browseId.substring(2);
+    if (id == ytLikedPlaylistId || id == 'SE' || !seen.add(id)) continue;
+    final title = _runsText(renderer['title']);
+    if (title == null || title.isEmpty) continue;
+    items.add(YtPlaylist(id: id, title: title, thumbUrl: _lastThumb(renderer)));
+  }
+  return YtPage(items, parseContinuation(scope));
+}
+
 /// Треки плейлиста (и «Понравившихся»).
 YtPage<YtTrack> parsePlaylistTracks(Object? json) {
   final scope = _firstScope(json, const [
