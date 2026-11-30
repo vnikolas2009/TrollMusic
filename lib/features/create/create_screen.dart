@@ -15,8 +15,9 @@ import '../browser/web_browser_screen.dart';
 import 'backup_screen.dart';
 import 'duplicates_screen.dart';
 import 'track_edit_sheet.dart';
+import 'yt_import_screen.dart';
 
-/// Вкладка импорта: файлы, папки, тексты, резервная копия.
+/// Вкладка импорта: файлы, папки, YouTube Music, тексты, резервная копия.
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
 
@@ -120,6 +121,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     );
   }
 
+  void _openYoutubeMusic() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const YtImportScreen()),
+    );
+  }
+
   void _openDuplicates() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const DuplicatesScreen()),
@@ -166,6 +173,17 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                         'плеер предложит скачать (прямые аудиофайлы)',
                     onTap: _openBrowser,
                     busy: false,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Entrance(
+                  index: 0,
+                  child: _ActionCard(
+                    icon: Icons.library_music_rounded,
+                    title: 'Импорт из YouTube Music',
+                    subtitle: 'Плейлист по ссылке: треки играют по сети, '
+                        'есть обход блокировок без VPN',
+                    onTap: _openYoutubeMusic,
                   ),
                 ),
                 const SizedBox(height: 12),

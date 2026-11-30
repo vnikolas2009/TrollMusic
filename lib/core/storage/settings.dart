@@ -214,6 +214,16 @@ class Settings {
 
   set smartShuffle(bool value) => _box.put('smartShuffle', value);
 
+  /// Пускать запросы к YouTube Music через локальный прокси обхода блокировок.
+  bool get ytBypass => _box.get('ytBypass', defaultValue: true) as bool;
+
+  set ytBypass(bool value) => _box.put('ytBypass', value);
+
+  /// Дробить первое сообщение TLS (помимо DNS поверх HTTPS).
+  bool get ytBypassSplit => _box.get('ytBypassSplit', defaultValue: true) as bool;
+
+  set ytBypassSplit(bool value) => _box.put('ytBypassSplit', value);
+
   /// Перевод текстов песен: включён ли показ и язык (код вроде `ru`).
   bool get translationEnabled =>
       _box.get('translationEnabled', defaultValue: false) as bool;

@@ -7,6 +7,8 @@ import '../data/repositories/library_repository.dart';
 import '../services/audio/audio_handler.dart';
 import '../services/storage/import_service.dart';
 import '../services/storage/storage_service.dart';
+import '../services/ytmusic/yt_import.dart';
+import '../services/ytmusic/yt_services.dart';
 import 'settings_provider.dart';
 
 class AppServices {
@@ -14,11 +16,13 @@ class AppServices {
     required this.library,
     required this.storage,
     required this.audio,
+    required this.yt,
   });
 
   final LibraryRepository library;
   final StorageService storage;
   final TrollAudioHandler audio;
+  final YtServices yt;
 }
 
 final servicesProvider = Provider<AppServices>((ref) => throw UnimplementedError());
@@ -37,6 +41,22 @@ final importProvider = Provider<ImportService>(
     storage: ref.watch(storageProvider),
     lyrics: ref.watch(lyricsServiceProvider),
   ),
+);
+
+final ytProvider = Provider<YtServices>(
+  (ref) => ref.watch(servicesProvider).yt,
+);
+
+final ytImportProvider = Provider<YtImportService>(
+  (ref) {
+    final yt = ref.watch(ytProvider);
+    return YtImportService(
+      tube: yt.tube,
+      dio: yt.dio,
+      library: ref.watch(libraryProvider),
+      storage: ref.watch(storageProvider),
+    );
+  },
 );
 
 final audioHandlerProvider = Provider<TrollAudioHandler>(

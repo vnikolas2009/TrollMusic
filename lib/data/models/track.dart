@@ -1,10 +1,10 @@
 /// Подставляется, когда в тегах нет исполнителя.
 const unknownArtist = 'Неизвестный исполнитель';
 
-/// Локальный трек. Все треки лежат в хранилище приложения на устройстве.
+/// Трек медиатеки: файл в хранилище приложения или трек YouTube Music,
+/// который играет по сети (его [ytId] не пуст, а [localPath] может быть пуст).
 ///
-/// Старые записи (когда в приложении были стриминговые источники) читаются
-/// без ошибок: лишние ключи JSON просто игнорируются.
+/// Старые записи читаются без ошибок: лишние ключи JSON игнорируются.
 class Track {
   const Track({
     required this.id,
@@ -21,6 +21,7 @@ class Track {
     this.sourcePath,
     this.sourceSize,
     this.sourceModifiedAtMs,
+    this.ytId,
   });
 
   final String id;
@@ -46,6 +47,12 @@ class Track {
   /// Время последнего изменения исходного файла.
   final int? sourceModifiedAtMs;
 
+  /// Идентификатор видео в YouTube Music. Есть у импортированных треков.
+  final String? ytId;
+
+  /// Играет ли трек по сети, когда файла на устройстве нет.
+  bool get isRemote => ytId != null && ytId!.isNotEmpty;
+
   String get displaySubtitle => explicit ? 'E · $artist' : artist;
 
   Track copyWith({
@@ -62,6 +69,7 @@ class Track {
     String? sourcePath,
     int? sourceSize,
     int? sourceModifiedAtMs,
+    String? ytId,
   }) {
     return Track(
       id: id,
@@ -78,6 +86,7 @@ class Track {
       sourcePath: sourcePath ?? this.sourcePath,
       sourceSize: sourceSize ?? this.sourceSize,
       sourceModifiedAtMs: sourceModifiedAtMs ?? this.sourceModifiedAtMs,
+      ytId: ytId ?? this.ytId,
     );
   }
 
@@ -96,6 +105,7 @@ class Track {
         'sourcePath': sourcePath,
         'sourceSize': sourceSize,
         'sourceModifiedAtMs': sourceModifiedAtMs,
+        'ytId': ytId,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
@@ -115,6 +125,7 @@ class Track {
         sourcePath: json['sourcePath'] as String?,
         sourceSize: (json['sourceSize'] as num?)?.toInt(),
         sourceModifiedAtMs: (json['sourceModifiedAtMs'] as num?)?.toInt(),
+        ytId: json['ytId'] as String?,
       );
 
   @override

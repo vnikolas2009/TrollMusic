@@ -36,16 +36,19 @@ class LibraryRepository {
 
   List<Track> get tracks => _decodeTracks();
 
-  /// Лежит ли файл трека на устройстве.
+  /// Можно ли играть трек: файл лежит на устройстве или трек играет по сети.
   bool isAvailable(Track track) {
+    if (track.isRemote) return true;
     final path = track.localPath;
     return path != null && path.isNotEmpty && File(path).existsSync();
   }
 
-  /// Удаляет записи без файла (остатки стриминговых источников прошлых версий).
+  /// Удаляет записи без файла и без идентификатора YouTube Music
+  /// (остатки стриминговых источников прошлых версий).
   Future<int> pruneUnplayable() async {
     var removed = 0;
     for (final track in tracks) {
+      if (track.isRemote) continue;
       final path = track.localPath;
       if (path != null && path.isNotEmpty) continue;
       await _tracks.delete(track.id);

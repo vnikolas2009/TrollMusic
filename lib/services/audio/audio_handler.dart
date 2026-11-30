@@ -18,20 +18,25 @@ import '../../core/utils/smart_shuffle.dart';
 import '../../data/models/lyrics.dart';
 import '../../data/models/track.dart';
 import '../../data/repositories/library_repository.dart';
+import '../ytmusic/yt_gateway.dart';
 
 enum TrollRepeat { off, all, one }
 
-/// Воспроизведение локальных файлов: очередь, повтор, перемешивание, скорость,
-/// плавный переход, таймер сна, восстановление последнего трека.
+/// Воспроизведение локальных файлов и треков YouTube Music: очередь, повтор,
+/// перемешивание, скорость, плавный переход, таймер сна, восстановление
+/// последнего трека.
 class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   TrollAudioHandler({
     required LibraryRepository library,
     Settings? settings,
+    YtGateway? gateway,
   })  : _library = library,
-        _settings = settings;
+        _settings = settings,
+        _gateway = gateway;
 
   final LibraryRepository _library;
   final Settings? _settings;
+  final YtGateway? _gateway;
 
   /// Эквалайзер доступен только на Android: на iOS движок just_audio
   /// не даёт доступа к полосам.
@@ -178,10 +183,22 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     }
   }
 
-  AudioSource _source(Track track) => AudioSource.uri(
-        Uri.file(track.localPath!),
-        tag: _toMediaItem(track),
-      );
+  /// Файл на устройстве, а если его нет — поток YouTube Music через шлюз.
+  AudioSource _source(Track track) {
+    final path = track.localPath;
+    final hasFile = path != null && path.isNotEmpty && File(path).existsSync();
+    final Uri uri;
+    if (hasFile) {
+      uri = Uri.file(path);
+    } else {
+      final gateway = _gateway;
+      if (gateway == null || !track.isRemote) {
+        throw StateError('Нет источника для трека ${track.id}');
+      }
+      uri = gateway.streamUri(track.ytId!);
+    }
+    return AudioSource.uri(uri, tag: _toMediaItem(track));
+  }
 
   /// Оставляет только треки, чей файл на месте.
   List<Track> _available(Iterable<Track> tracks) =>

@@ -16,6 +16,7 @@ import 'services/audio/audio_handler.dart';
 import 'services/widget/now_playing_widget.dart';
 import 'services/fonts/font_service.dart';
 import 'services/storage/storage_service.dart';
+import 'services/ytmusic/yt_services.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,11 +48,16 @@ Future<void> main() async {
     debugPrint('TrollMusic: loadSaved fonts failed: $error');
   }
 
+  // YouTube Music: прокси обхода и шлюз потоков нужны плееру, поэтому
+  // запускаются до него. Без сети всё это работает вхолостую.
+  final yt = await YtServices.start(settings);
+
   // 2. Инициализация audio_service.
   final audio = await AudioService.init(
     builder: () => TrollAudioHandler(
       library: library,
       settings: settings,
+      gateway: yt.gateway,
     ),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.trollmusic.audio',
@@ -73,6 +79,7 @@ Future<void> main() async {
           library: library,
           storage: storage,
           audio: audio,
+          yt: yt,
         ),
       ),
     ],
