@@ -256,4 +256,88 @@ void main() {
       expect(page.continuation, isNull);
     });
   });
+
+  group('parseSearchTracks', () {
+    Map<String, dynamic> hit(String videoId, String title, List<Map<String, dynamic>> info) => {
+          'musicResponsiveListItemRenderer': {
+            'overlay': {
+              'musicItemThumbnailOverlayRenderer': {
+                'content': {
+                  'musicPlayButtonRenderer': {
+                    'playNavigationEndpoint': {
+                      'watchEndpoint': {'videoId': videoId},
+                    },
+                  },
+                },
+              },
+            },
+            'flexColumns': [
+              _column([_run(title)]),
+              _column(info),
+            ],
+          },
+        };
+
+    test('исполнитель, альбом и длительность из одной строки', () {
+      final json = {
+        'contents': {
+          'musicShelfRenderer': {
+            'contents': [
+              hit('aaaaaaaaaaa', 'Песня', [
+                _run('Песня'),
+                _run(' • '),
+                _run('Группа', pageType: 'MUSIC_PAGE_TYPE_ARTIST'),
+                _run(' • '),
+                _run('Альбом', pageType: 'MUSIC_PAGE_TYPE_ALBUM'),
+                _run(' • '),
+                _run('3:45'),
+              ]),
+              hit('aaaaaaaaaaa', 'Дубль', [_run('Песня')]),
+              // Результат без видео (исполнитель, альбом) пропускается.
+              {
+                'musicResponsiveListItemRenderer': {
+                  'flexColumns': [
+                    _column([_run('Группа')]),
+                  ],
+                },
+              },
+            ],
+            'continuations': [
+              {
+                'nextContinuationData': {'continuation': 'next'},
+              },
+            ],
+          },
+        },
+      };
+      final page = parseSearchTracks(json);
+      expect(page.items, hasLength(1));
+      final track = page.items.single;
+      expect(track.videoId, 'aaaaaaaaaaa');
+      expect(track.title, 'Песня');
+      expect(track.artist, 'Группа');
+      expect(track.album, 'Альбом');
+      expect(track.duration, const Duration(minutes: 3, seconds: 45));
+      expect(page.continuation, 'next');
+    });
+
+    test('тип результата не принимается за исполнителя', () {
+      final json = {
+        'musicShelfRenderer': {
+          'contents': [
+            hit('bbbbbbbbbbb', 'Клип', [_run('Видео'), _run(' • '), _run('1:02:03')]),
+          ],
+        },
+      };
+      final track = parseSearchTracks(json).items.single;
+      expect(track.artist, isEmpty);
+      expect(track.duration, const Duration(hours: 1, minutes: 2, seconds: 3));
+    });
+
+    test('пустой ответ', () {
+      final page = parseSearchTracks(<String, dynamic>{});
+      expect(page.items, isEmpty);
+      expect(page.continuation, isNull);
+    });
+  });
 }

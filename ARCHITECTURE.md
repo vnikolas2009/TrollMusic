@@ -44,16 +44,17 @@ lib/
     lyrics/lyrics_service.dart   перебор источников, выбор лучшего текста
     ytmusic/yt_services.dart     запуск и связка: прокси обхода, Dio, InnerTube, получение потоков, шлюз; переключатели обхода (Settings.ytBypass, ytBypassSplit)
     ytmusic/yt_auth.dart         сеанс YouTube Music: cookie в flutter_secure_storage (SecureYtCookieStore), подпись SAPISIDHASH, заголовки для `browse`; при нечитаемом сеансе сбрасывается (тесты: yt_auth_test)
-    ytmusic/yt_innertube.dart    запросы `browse` (плейлист, библиотека, продолжения; с сеансом — от имени аккаунта) и `player` всегда без входа; язык и регион из системной локали
+    ytmusic/yt_innertube.dart    запросы `browse` (плейлист, библиотека, продолжения; с сеансом — от имени аккаунта), `search` с фильтром «Песни» (searchSongs, страницы по токену) и `player` всегда без входа; язык и регион из системной локали
     ytmusic/yt_clients.dart      профили клиентов InnerTube (WEB_REMIX, ANDROID_VR, VISIONOS) — значения из InnerTubeX (Metrolist), могут устареть
-    ytmusic/yt_parser.dart       разбор ответов: ссылка → id плейлиста, треки, токен продолжения, название (тесты: yt_parser_test)
+    ytmusic/yt_parser.dart       разбор ответов: ссылка → id плейлиста, треки, результаты поиска (parseSearchTracks), токен продолжения, название (тесты: yt_parser_test)
     ytmusic/yt_stream.dart       выбор аудиоформата (AAC в MP4 в приоритете, без шифра подписи), срок жизни ссылки, YtStreamResolver (кэш, перебор клиентов) (тесты: yt_stream_test)
     ytmusic/yt_gateway.dart      локальный HTTP-сервер `127.0.0.1:<порт>/yt/<videoId>`: берёт прямую ссылку, отдаёт поток с диапазонами; при 403/410 обновляет ссылку
-    ytmusic/yt_import.dart       импорт плейлиста по ссылке: треки `yt:<videoId>`, обложки в artwork, плейлист `ytpl:<id>` (повторный импорт обновляет его)
+    ytmusic/yt_import.dart       импорт плейлиста по ссылке: треки `yt:<videoId>`, обложки в artwork, плейлист `ytpl:<id>` (повторный импорт обновляет его); importTrack — один трек из поиска
     core/network/bypass/         обход без VPN: bypass_proxy (локальный CONNECT-прокси), doh_resolver (DNS поверх HTTPS по IP серверов), tls_split (разбиение ClientHello посреди SNI) (тесты: tls_split_test, doh_resolver_test)
     core/network/yt_http.dart    Dio для YouTube: HTTPS идёт через BypassProxy.proxyFor
     features/create/yt_import_screen  экран «Импорт из YouTube Music»: вход/выход, плейлисты библиотеки и «Понравившиеся» с выбором, ссылка, прогресс, переключатели обхода
     features/create/yt_login_screen   вход: страница Google в WebView, после music.youtube.com cookie берутся через webview_cookie_manager_plus и сохраняются в YtAuth
+  features/search/search_screen  вкладка «Поиск»: переключатель «Медиатека» / «YouTube Music»; в YouTube Music запрос с задержкой 600 мс, «Показать ещё», нажатие добавляет трек в медиатеку (`yt:<videoId>`) и играет по сети, кнопка «+» только добавляет
   features/                      home, library (+track_list_screen), playlist, search, player,
                                  lyrics, create (импорт, теги, резервная копия), settings
   shared/widgets/                track_tile, track_actions (общее меню трека), cover_art, mini_player,

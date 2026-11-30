@@ -97,6 +97,24 @@ YtPage<YtTrack> parsePlaylistTracks(Object? json) {
   return YtPage(tracks, parseContinuation(scope));
 }
 
+/// Треки из результатов поиска (`search` с фильтром «Песни»). Исполнитель и
+/// длительность стоят в одной строке: «Песня • Исполнитель • Альбом • 3:45».
+YtPage<YtTrack> parseSearchTracks(Object? json) {
+  final scope = _firstScope(json, const [
+    'musicShelfRenderer',
+    'musicShelfContinuation',
+    'appendContinuationItemsAction',
+  ]);
+
+  final tracks = <YtTrack>[];
+  final seen = <String>{};
+  for (final renderer in _findAll(scope, 'musicResponsiveListItemRenderer')) {
+    final track = _trackFrom(renderer, fromSearch: true);
+    if (track != null && seen.add(track.videoId)) tracks.add(track);
+  }
+  return YtPage(tracks, parseContinuation(scope));
+}
+
 /// Название плейлиста из заголовка страницы; `null`, если заголовка нет.
 String? parsePlaylistTitle(Object? json) {
   const headers = [
@@ -131,7 +149,7 @@ String? parseContinuation(Object? json) {
   return null;
 }
 
-YtTrack? _trackFrom(Map<String, dynamic> renderer) {
+YtTrack? _trackFrom(Map<String, dynamic> renderer, {bool fromSearch = false}) {
   var videoId = _dig(renderer, const ['playlistItemData', 'videoId']);
   videoId ??= _dig(renderer, const [
     'overlay',
@@ -155,6 +173,7 @@ YtTrack? _trackFrom(Map<String, dynamic> renderer) {
 
   final artists = <String>[];
   var album = '';
+  var runDuration = Duration.zero;
   final plainRuns = <String>[];
   for (var i = 1; i < columns.length; i++) {
     final runs = _dig(columns[i], const [
@@ -180,6 +199,9 @@ YtTrack? _trackFrom(Map<String, dynamic> renderer) {
       } else if (page is String &&
           (page.contains('ARTIST') || page.contains('USER_CHANNEL'))) {
         artists.add(text);
+      } else if (fromSearch && RegExp(r'^\d{1,2}(:\d{2}){1,2}$').hasMatch(text.trim())) {
+        // В поиске длительность идёт последним фрагментом той же строки.
+        runDuration = parseDuration(text);
       } else if (i == 1) {
         plainRuns.add(text);
       } else if (i == 2 && album.isEmpty) {
@@ -187,7 +209,11 @@ YtTrack? _trackFrom(Map<String, dynamic> renderer) {
       }
     }
   }
-  if (artists.isEmpty && plainRuns.isNotEmpty) artists.add(plainRuns.first);
+  // В поиске первый обычный фрагмент — тип результата («Песня», «Видео»),
+  // а не исполнитель, поэтому запасной вариант там не нужен.
+  if (!fromSearch && artists.isEmpty && plainRuns.isNotEmpty) {
+    artists.add(plainRuns.first);
+  }
 
   final durationText = _dig(renderer, const [
     'fixedColumns',
@@ -204,7 +230,9 @@ YtTrack? _trackFrom(Map<String, dynamic> renderer) {
     title: title,
     artist: artists.join(', '),
     album: album,
-    duration: parseDuration(durationText is String ? durationText : null),
+    duration: durationText is String
+        ? parseDuration(durationText)
+        : runDuration,
     thumbUrl: _lastThumb(renderer),
     explicit: jsonEncode(renderer['badges'] ?? const []).contains('MUSIC_EXPLICIT_BADGE'),
   );

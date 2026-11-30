@@ -125,6 +125,19 @@ class YtImportService {
     return YtImportResult(playlist: playlist, added: added, updated: updated);
   }
 
+  /// Добавляет в медиатеку один трек из поиска: сохраняет обложку и запись.
+  /// Уже добавленный трек возвращается без изменений.
+  Future<Track> importTrack(YtTrack item) async {
+    final existing = library.trackById(ytTrackId(item.videoId));
+    if (existing != null) return existing;
+    final artwork = item.thumbUrl == null
+        ? null
+        : await _saveCover(item.videoId, item.thumbUrl!);
+    final track = trackFromYt(item, artworkPath: artwork);
+    await library.saveTrack(track);
+    return track;
+  }
+
   /// Название плейлиста из первой страницы; без него плейлист получит имя по
   /// умолчанию.
   Future<String?> _playlistTitle(String id) async {

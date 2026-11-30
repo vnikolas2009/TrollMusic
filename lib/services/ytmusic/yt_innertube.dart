@@ -99,6 +99,28 @@ class YtInnerTube {
     );
   }
 
+  /// Фильтр поиска «Песни» (параметр `params` запроса `search`).
+  static const _songsFilter = 'EgWKAQIIAWoKEAkQBRAKEAMQBA==';
+
+  /// Страница результатов поиска песен: первая по [query] или следующая по
+  /// [continuation]. С сеансом запрос идёт от имени аккаунта, как и `browse`.
+  Future<YtPage<YtTrack>> searchSongs(String query, {String? continuation}) async {
+    const client = YtClient.webRemix;
+    final authHeaders = auth?.headers() ?? const <String, String>{};
+    final json = await _post(
+      'https://music.youtube.com/youtubei/v1/search?prettyPrint=false',
+      client,
+      {
+        'context': _context(client, authenticated: authHeaders.isNotEmpty),
+        if (continuation != null)
+          'continuation': continuation
+        else ...{'query': query, 'params': _songsFilter},
+      },
+      authHeaders: authHeaders,
+    );
+    return parseSearchTracks(json);
+  }
+
   /// Плейлисты библиотеки аккаунта. Нужен вход; без него бросает [YtException].
   Future<List<YtPlaylist>> libraryPlaylists({int maxPages = 30}) async {
     if (auth?.signedIn != true) {
