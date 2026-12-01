@@ -48,7 +48,7 @@ lib/
     ytmusic/yt_clients.dart      профили клиентов InnerTube (WEB_REMIX, ANDROID_VR, VISIONOS) — значения из InnerTubeX (Metrolist), могут устареть
     ytmusic/yt_parser.dart       разбор ответов: ссылка → id плейлиста, треки, результаты поиска (parseSearchTracks), токен продолжения, название (тесты: yt_parser_test)
     ytmusic/yt_stream.dart       выбор аудиоформата (AAC в MP4 в приоритете, без шифра подписи), срок жизни ссылки, YtStreamResolver (кэш, перебор клиентов) (тесты: yt_stream_test)
-    ytmusic/yt_gateway.dart      локальный HTTP-сервер `127.0.0.1:<порт>/yt/<videoId>`: берёт прямую ссылку, отдаёт поток с диапазонами; при 403/410 обновляет ссылку
+    ytmusic/yt_gateway.dart      локальный HTTP-сервер `127.0.0.1:<порт>/yt/<videoId>`: берёт прямую ссылку и отдаёт поток с диапазонами; к googlevideo ходит кусками по 512 КиБ (открытый `bytes=0-` даёт 403); при отказе сервера пробует следующего клиента из `YtClient.playbackOrder`; причина сбоя — `lastError`, её показывает audio_handler (тесты: yt_gateway_test)
     ytmusic/yt_import.dart       импорт плейлиста по ссылке: треки `yt:<videoId>`, обложки в artwork, плейлист `ytpl:<id>` (повторный импорт обновляет его); importTrack — один трек из поиска
     core/network/bypass/         обход без VPN: bypass_proxy (локальный CONNECT-прокси), doh_resolver (DNS поверх HTTPS по IP серверов), tls_split (разбиение ClientHello посреди SNI) (тесты: tls_split_test, doh_resolver_test)
     core/network/yt_http.dart    Dio для YouTube: HTTPS идёт через BypassProxy.proxyFor

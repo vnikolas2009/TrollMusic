@@ -73,6 +73,23 @@ class YtClient {
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
   );
 
+  /// Свежая версия профиля ANDROID_VR: у 1.65.10 в 2026 году часть потоков
+  /// стала отвечать 403. Если и она устарела, шлюз перейдёт к следующему.
+  static const androidVr1_73_21 = YtClient(
+    name: 'ANDROID_VR',
+    version: '1.73.21',
+    id: '28',
+    userAgent: 'com.google.android.apps.youtube.vr.oculus/1.73.21 '
+        '(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    osName: 'Android',
+    osVersion: '12L',
+    deviceMake: 'Oculus',
+    deviceModel: 'Quest 3',
+    androidSdkVersion: '32',
+    userAgentInContext: true,
+    musicEndpoint: true,
+  );
+
   static const androidVr1_65_10 = YtClient(
     name: 'ANDROID_VR',
     version: '1.65.10',
@@ -134,6 +151,7 @@ class YtClient {
 
   /// Клиенты для получения аудиопотока без входа и токенов, по порядку.
   static const playbackOrder = <YtClient>[
+    androidVr1_73_21,
     androidVr1_65_10,
     androidVr1_61_48,
     visionOs,

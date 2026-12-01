@@ -580,12 +580,15 @@ class TrollAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler 
     if (_recovering) return;
     _recovering = true;
     try {
+      // У треков YouTube Music причина известна шлюзу: показываем её.
+      final reason = _gateway?.lastError;
+      final suffix = reason == null ? '' : ': $reason';
       if (_player.hasNext) {
-        _errors.add('Не удалось воспроизвести трек, включаю следующий');
+        _errors.add('Не удалось воспроизвести трек$suffix. Включаю следующий');
         await _player.seekToNext();
         await play();
       } else {
-        _emitError('Не удалось воспроизвести трек');
+        _emitError('Не удалось воспроизвести трек$suffix');
       }
     } catch (_) {
     } finally {

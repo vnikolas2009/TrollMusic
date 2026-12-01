@@ -25,6 +25,7 @@ class YtStream {
     required this.userAgent,
     required this.expiresAt,
     this.contentLength,
+    this.clientIndex = 0,
   });
 
   final Uri url;
@@ -32,6 +33,10 @@ class YtStream {
   final String userAgent;
   final DateTime expiresAt;
   final int? contentLength;
+
+  /// Номер клиента в [YtClient.playbackOrder], выдавшего ссылку: если сервер
+  /// отвергает её (403), в следующий раз берётся другой клиент.
+  final int clientIndex;
 
   bool get fresh => DateTime.now().isBefore(expiresAt);
 }
@@ -105,7 +110,13 @@ class YtStreamResolver {
   final _cache = <String, YtStream>{};
   final _inFlight = <String, Future<YtStream>>{};
 
-  Future<YtStream> resolve(String videoId, {bool refresh = false}) {
+  /// [avoid] — клиенты, чьи ссылки сервер уже отверг: их пропускаем.
+  Future<YtStream> resolve(
+    String videoId, {
+    bool refresh = false,
+    Set<int> avoid = const {},
+  }) {
+    if (avoid.isNotEmpty) return _fetch(videoId, avoid: avoid);
     if (!refresh) {
       final cached = _cache[videoId];
       if (cached != null && cached.fresh) return Future.value(cached);
@@ -116,10 +127,12 @@ class YtStreamResolver {
 
   void invalidate(String videoId) => _cache.remove(videoId);
 
-  Future<YtStream> _fetch(String videoId) async {
+  Future<YtStream> _fetch(String videoId, {Set<int> avoid = const {}}) async {
     String? reason;
     Object? lastError;
-    for (final client in YtClient.playbackOrder) {
+    for (var index = 0; index < YtClient.playbackOrder.length; index++) {
+      if (avoid.contains(index)) continue;
+      final client = YtClient.playbackOrder[index];
       try {
         final json = await _tube.player(videoId, client);
         final choice = pickAudioFormat(json);
@@ -130,6 +143,7 @@ class YtStreamResolver {
             userAgent: client.userAgent,
             expiresAt: streamExpiry(choice.url),
             contentLength: choice.contentLength,
+            clientIndex: index,
           );
           _cache[videoId] = stream;
           return stream;
